@@ -17,6 +17,7 @@ class UserController extends Controller
     {
         $query = User::query()
             ->with(['roles', 'party', 'organizationalUnit.unit'])
+            ->where('employee_type', '!=', 'legacy_contractor')
             ->orderByDesc('id');
 
         if ($search = $request->get('search')) {
@@ -82,11 +83,11 @@ class UserController extends Controller
             'password' => ['required', 'string', 'min:6'],
             'national_code' => ['nullable', 'string', 'max:20', 'unique:users,national_code'],
             'personnel_code' => ['nullable', 'string', 'max:50', 'unique:users,personnel_code'],
-            'employee_type' => ['required', 'in:personnel,contractor'],
-            'party_id' => ['nullable', 'integer', 'exists:parties,id'],
+            'employee_type' => ['required', 'in:personnel'],
+            'party_id' => ['prohibited'],
             'is_active' => ['boolean'],
             'roles' => ['array'],
-            'roles.*' => ['string', 'exists:roles,name'],
+            'roles.*' => ['string', 'exists:roles,name', 'not_in:contractor'],
         ]);
 
         // ✅ اعتبارسنجی اضافی برای پیمانکاران
@@ -160,11 +161,11 @@ class UserController extends Controller
             'password' => ['nullable', 'string', 'min:6'],
             'national_code' => ['nullable', 'string', 'max:20', Rule::unique('users', 'national_code')->ignore($user->id)],
             'personnel_code' => ['nullable', 'string', 'max:50', Rule::unique('users', 'personnel_code')->ignore($user->id)],
-            'employee_type' => ['required', 'in:personnel,contractor'],
-            'party_id' => ['nullable', 'integer', 'exists:parties,id'],
+            'employee_type' => ['required', 'in:personnel'],
+            'party_id' => ['prohibited'],
             'is_active' => ['boolean'],
             'roles' => ['array'],
-            'roles.*' => ['string', 'exists:roles,name'],
+            'roles.*' => ['string', 'exists:roles,name', 'not_in:contractor'],
         ]);
 
         // ✅ اعتبارسنجی برای پیمانکاران

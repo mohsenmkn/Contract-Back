@@ -8,39 +8,27 @@ use Modules\Contract\App\Models\ContractItem;
 
 class EmployerFrameworkService
 {
-    /** Validate a downstream contract and reserve its items against an active employer contract. */
+    /** Reserve downstream device counts against an active employer contract. */
     public function validateAllocation(
         ?int $employerContractId,
         string $contractType,
-        string $currency,
         array $items,
         ?int $currentContractId = null,
-        ?float $declaredAmount = null,
-    ): void {
+    ): array {
         $mappedItemIds = array_filter(array_column($items, 'employer_contract_item_id'));
 
-        if (!$employerContractId) {
-            if ($contractType === 'upstream') {
-                if ($mappedItemIds) {
-                    throw ValidationException::withMessages([
-                        'items' => 'ردیف‌های قرارداد کارفرمایی نمی‌توانند به ردیف دیگری متصل شوند.',
-                    ]);
-                }
-                return;
-            }
-
+        if ($contractType === 'upstream') {
             if ($mappedItemIds) {
                 throw ValidationException::withMessages([
-                    'parent_contract_id' => 'برای اتصال ردیف‌ها، ابتدا قرارداد کارفرمایی را انتخاب کنید.',
+                    'items' => 'ردیف‌های قرارداد کارفرمایی نمی‌توانند به ردیف قرارداد دیگری متصل شوند.',
                 ]);
             }
-
-            return;
+            return [];
         }
 
-        if ($contractType !== 'downstream') {
+        if ($contractType !== 'downstream' || !$employerContractId) {
             throw ValidationException::withMessages([
-                'parent_contract_id' => 'فقط قرارداد پیمانکاری می‌تواند در چهارچوب قرارداد کارفرمایی ثبت شود.',
+                'parent_contract_id' => 'برای ثبت قرارداد پیمانکاری، قرارداد کارفرمایی را انتخاب کنید.',
             ]);
         }
 
@@ -54,12 +42,6 @@ class EmployerFrameworkService
         if (!$employer || $employer->type !== 'upstream' || !in_array($employer->status, ['active', 'expiring'], true)) {
             throw ValidationException::withMessages([
                 'parent_contract_id' => 'قرارداد کارفرمایی انتخاب‌شده معتبر یا فعال نیست.',
-            ]);
-        }
-
-        if ($employer->currency !== $currency) {
-            throw ValidationException::withMessages([
-                'parent_contract_id' => 'واحد پول قرارداد پیمانکاری باید با قرارداد کارفرمایی یکسان باشد.',
             ]);
         }
 
@@ -82,57 +64,49 @@ class EmployerFrameworkService
             ]);
         }
 
-        $remainingByItem = $this->remainingQuantities($employer, $currentContractId);
-        $requestedByItem = [];
-        $requestedAmount = 0.0;
+        $requestedDevicesByItem = [];
 
-        foreach ($items as $index => $item) {
+        foreach ($items as $item) {
             $sourceId = (int) $item['employer_contract_item_id'];
+            $requestedDevicesByItem[$sourceId] = ($requestedDevicesByItem[$sourceId] ?? 0) + (int) ($item['device_count'] ?? 0);
+        }
+
+        $allocatedDevices = ContractItem::query()
+            ->whereIn('employer_contract_item_id', array_keys($requestedDevicesByItem))
+            ->whereHas('contract', function ($query) use ($employer, $currentContractId) {
+                $query->where('parent_contract_id', $employer->id)
+                    ->where('type', 'downstream')
+                    ->where('status', '!=', 'terminated')
+                    ->when($currentContractId, fn ($q) => $q->where('id', '!=', $currentContractId));
+            })
+            ->selectRaw('employer_contract_item_id, SUM(device_count) as allocated_devices')
+            ->groupBy('employer_contract_item_id')
+            ->pluck('allocated_devices', 'employer_contract_item_id');
+
+        $deviceWarnings = [];
+        foreach ($requestedDevicesByItem as $sourceId => $count) {
             $sourceItem = $employerItems->get($sourceId);
-            $quantity = (float) $item['quantity'];
-            $unitPrice = (float) $item['unit_price'];
-
-            if (mb_strtolower(trim((string) $item['unit']), 'UTF-8') !== mb_strtolower(trim((string) $sourceItem->unit), 'UTF-8')) {
-                throw ValidationException::withMessages([
-                    "items.{$index}.unit" => "واحد ردیف باید با ردیف متناظر کارفرمایی ({$sourceItem->unit}) یکسان باشد.",
-                ]);
+            $limit = $sourceItem->device_count;
+            if ($limit === null && mb_stripos((string) $sourceItem->unit, 'دستگاه') !== false) {
+                $limit = (int) $sourceItem->quantity;
+            }
+            if ($limit === null) {
+                if ($count > 0) {
+                    $deviceWarnings[] = "سقف تعداد دستگاه برای ردیف «{$sourceItem->description}» در قرارداد کارفرمایی ثبت نشده است؛ تعداد باید در الحاقیه بررسی شود.";
+                }
+                continue;
             }
 
-            if (round($unitPrice, 2) > round((float) $sourceItem->unit_price, 2)) {
-                throw ValidationException::withMessages([
-                    "items.{$index}.unit_price" => 'بهای واحد پیمانکاری نمی‌تواند از بهای واحد قرارداد کارفرمایی بیشتر باشد.',
-                ]);
-            }
-
-            $requestedByItem[$sourceId] = ($requestedByItem[$sourceId] ?? 0) + $quantity;
-            $requestedAmount += $quantity * $unitPrice;
-        }
-
-        foreach ($requestedByItem as $sourceId => $quantity) {
-            if ($quantity > ($remainingByItem[$sourceId] ?? 0) + 0.000001) {
-                $sourceItem = $employerItems->get($sourceId);
-                throw ValidationException::withMessages([
-                    'items' => "مقدار انتخاب‌شده برای ردیف «{$sourceItem->description}» از مقدار باقیمانده قرارداد کارفرمایی بیشتر است.",
-                ]);
+            $available = max(0, (int) $limit - (int) ($allocatedDevices[$sourceId] ?? 0));
+            if ($count > $available) {
+                $deviceWarnings[] = "تعداد دستگاه در ردیف «{$sourceItem->description}» ({$count}) از سقف ثبت‌شده قرارداد کارفرمایی ({$available} دستگاه باقیمانده) بیشتر است؛ افزایش تعداد باید در الحاقیه ثبت شود.";
             }
         }
 
-        if ($declaredAmount !== null && abs($requestedAmount - $declaredAmount) > 0.01) {
-            throw ValidationException::withMessages([
-                'amount' => 'مبلغ کل قرارداد باید با جمع مبالغ ردیف‌های متصل به قرارداد کارفرمایی برابر باشد.',
-            ]);
-        }
-
-        $requestedAmount = $declaredAmount ?? $requestedAmount;
-        $remainingContractAmount = $this->remainingAmount($employer, $currentContractId);
-        if ($requestedAmount > $remainingContractAmount + 0.01) {
-            throw ValidationException::withMessages([
-                'items' => 'مبلغ کل قرارداد پیمانکاری از مبلغ باقیمانده قرارداد کارفرمایی بیشتر است.',
-            ]);
-        }
+        return $deviceWarnings;
     }
 
-    /** @return array<int, float> remaining quantity keyed by employer contract item ID */
+    /** @return array<int, int|null> remaining device count keyed by employer contract item ID */
     public function remainingQuantities(Contract $employer, ?int $excludeContractId = null): array
     {
         $itemIds = $employer->items()->pluck('id');
@@ -148,27 +122,22 @@ class EmployerFrameworkService
                     ->where('status', '!=', 'terminated')
                     ->when($excludeContractId, fn ($q) => $q->where('id', '!=', $excludeContractId));
             })
-            ->selectRaw('employer_contract_item_id, SUM(quantity) as allocated_quantity')
+            ->selectRaw('employer_contract_item_id, SUM(COALESCE(device_count, 0)) as allocated_devices')
             ->groupBy('employer_contract_item_id')
-            ->pluck('allocated_quantity', 'employer_contract_item_id');
+            ->pluck('allocated_devices', 'employer_contract_item_id');
 
         $remaining = [];
         foreach ($employer->items as $item) {
-            $remaining[$item->id] = max(0, (float) $item->quantity - (float) ($allocated[$item->id] ?? 0));
+            $limit = $item->device_count;
+            if ($limit === null && mb_stripos((string) $item->unit, 'دستگاه') !== false) {
+                $limit = (int) $item->quantity;
+            }
+            $remaining[$item->id] = $limit === null
+                ? null
+                : max(0, (int) $limit - (int) ($allocated[$item->id] ?? 0));
         }
 
         return $remaining;
     }
 
-    public function remainingAmount(Contract $employer, ?int $excludeContractId = null): float
-    {
-        $allocatedAmount = Contract::query()
-            ->where('parent_contract_id', $employer->id)
-            ->where('type', 'downstream')
-            ->where('status', '!=', 'terminated')
-            ->when($excludeContractId, fn ($q) => $q->where('id', '!=', $excludeContractId))
-            ->sum('current_amount');
-
-        return max(0, (float) $employer->current_amount - (float) $allocatedAmount);
-    }
 }

@@ -36,18 +36,18 @@ class UpdateContractService
                 'unit' => $item->unit,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price,
+                'total_price' => $item->total_price,
+                'device_count' => $item->device_count,
                 'employer_contract_item_id' => $dto->parentContractSpecified && !$parentContractId
                     ? null
                     : $item->employer_contract_item_id,
             ])->all();
 
-            $this->employerFramework->validateAllocation(
+            $deviceWarnings = $this->employerFramework->validateAllocation(
                 $parentContractId ? (int) $parentContractId : null,
                 $dto->type ?? $contract->type,
-                $contract->currency,
                 $itemsForValidation,
                 $contract->id,
-                $dto->amount,
             );
 
             $contract->update([
@@ -59,6 +59,8 @@ class UpdateContractService
                 'end_date' => $dto->endDate ?? $contract->end_date,
                 'description' => $dto->description ?? $contract->description,
                 'content' => $dto->content ?? $contract->content,
+                'requires_device_count_addendum' => !empty($deviceWarnings),
+                'device_count_warning' => $deviceWarnings ? implode("\n", $deviceWarnings) : null,
                 'content_version' => $dto->content !== null && $dto->content !== $contract->content
                     ? (string) (max(1, (int) $contract->content_version) + 1)
                     : $contract->content_version,
@@ -78,7 +80,10 @@ class UpdateContractService
                         'unit' => $item['unit'],
                         'quantity' => $quantity,
                         'unit_price' => $unitPrice,
-                        'total_price' => $quantity * $unitPrice,
+                        'total_price' => isset($item['total_price']) && $item['total_price'] !== null
+                            ? (float) $item['total_price']
+                            : $quantity * $unitPrice,
+                        'device_count' => (int) ($item['device_count'] ?? 0),
                         'employer_contract_item_id' => $item['employer_contract_item_id'] ?? null,
                     ]);
                 }

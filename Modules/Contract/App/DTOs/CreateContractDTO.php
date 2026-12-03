@@ -17,6 +17,8 @@ class CreateContractDTO
         public readonly ?string $content = null,
         public readonly ?int $unitId = null,
         public readonly ?int $parentContractId = null,
+        public readonly string $contractCategory = 'hourly',
+        public readonly string $contractNumber = '',
     ) {}
 
     public static function fromArray(array $data): self
@@ -34,6 +36,8 @@ class CreateContractDTO
             content: $data['content'] ?? null,
             unitId: isset($data['unit_id']) ? (int) $data['unit_id'] : null,
             parentContractId: isset($data['parent_contract_id']) ? (int) $data['parent_contract_id'] : null,
+            contractCategory: $data['contract_category'] ?? 'hourly',
+            contractNumber: $data['contract_number'],
         );
     }
 }

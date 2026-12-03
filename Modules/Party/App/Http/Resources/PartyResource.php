@@ -30,6 +30,7 @@ class PartyResource extends JsonResource
             'website' => $this->website,
             'bank_name' => $this->bank_name,
             'bank_account' => $this->bank_account,
+            'bank_account_holder' => $this->bank_account_holder,
             'iban' => $this->iban,
             'is_active' => $this->is_active,
             'contracts_count' => $this->contracts_count ?? $this->contracts->count(),

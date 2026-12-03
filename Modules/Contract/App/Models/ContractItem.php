@@ -16,6 +16,7 @@ class ContractItem extends Model
         'quantity',
         'unit_price',
         'total_price',
+        'device_count',
         'is_active',
     ];
 
@@ -23,6 +24,7 @@ class ContractItem extends Model
         'quantity' => 'decimal:3',
         'unit_price' => 'decimal:2',
         'total_price' => 'decimal:2',
+        'device_count' => 'integer',
         'is_active' => 'boolean',
     ];
 

@@ -5,8 +5,17 @@ use Modules\Contract\App\Http\Controllers\ContractController;
 use Modules\Contract\App\Http\Controllers\ContractSettingController;
 use Modules\Contract\App\Http\Controllers\GuaranteeDeskController;
 use Modules\Contract\App\Http\Controllers\NotificationController;
+use Modules\Contract\App\Http\Controllers\ContractMinuteController;
+use Modules\Contract\App\Http\Controllers\ContractNumberController;
+use Modules\Contract\App\Http\Controllers\AutomationContractImportController;
 
 Route::middleware(['auth:sanctum'])->prefix('v1')->group(function () {
+    Route::get('contract-minutes', [ContractMinuteController::class, 'index']);
+    Route::get('contract-number-suggestion', [ContractNumberController::class, 'suggestion']);
+    Route::get('contracts/automation-import', [AutomationContractImportController::class, 'show']);
+    Route::post('contract-minutes', [ContractMinuteController::class, 'store']);
+    Route::put('contract-minutes/{id}', [ContractMinuteController::class, 'update']);
+    Route::delete('contract-minutes/{id}', [ContractMinuteController::class, 'destroy']);
     Route::get('contracts', [ContractController::class, 'index']);
     Route::post('contracts', [ContractController::class, 'store']);
     Route::get('contracts/{contract}', [ContractController::class, 'show']);

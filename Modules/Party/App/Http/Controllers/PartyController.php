@@ -50,13 +50,18 @@ class PartyController extends Controller
             'type' => 'required|in:legal,real',
             'role' => 'required|in:employer,contractor,both',
             'address' => 'nullable|string',
-            'phone' => 'nullable|string|max:15',
+            'phone' => 'required_if:role,contractor,both|string|max:15',
             'email' => 'nullable|email',
             'website' => 'nullable|url',
             'bank_name' => 'nullable|string|max:100',
             'bank_account' => 'nullable|string|max:50',
+            'bank_account_holder' => 'nullable|string|max:255',
             'iban' => 'nullable|string|max:26',
         ]);
+
+        if (in_array($validated['role'], ['contractor', 'both'], true) && !preg_match('/^09\d{9}$/', (string) $validated['phone'])) {
+            return response()->json(['message' => 'شماره موبایل پیمانکار باید ۱۱ رقم و با 09 شروع شود.', 'errors' => ['phone' => ['شماره موبایل معتبر نیست.']]], 422);
+        }
 
         $party = Party::create($validated);
 
@@ -90,8 +95,18 @@ class PartyController extends Controller
             'website' => 'nullable|url',
             'bank_name' => 'nullable|string|max:100',
             'bank_account' => 'nullable|string|max:50',
+            'bank_account_holder' => 'nullable|string|max:255',
             'iban' => 'nullable|string|max:26',
         ]);
+
+        if (in_array($validated['role'] ?? $party->role, ['contractor', 'both'], true)
+            && empty($validated['phone'] ?? $party->phone)) {
+            return response()->json(['message' => 'برای ورود پیمانکار شماره موبایل الزامی است.', 'errors' => ['phone' => ['شماره موبایل الزامی است.']]], 422);
+        }
+        $loginPhone = $validated['phone'] ?? $party->phone;
+        if (in_array($validated['role'] ?? $party->role, ['contractor', 'both'], true) && !preg_match('/^09\d{9}$/', (string) $loginPhone)) {
+            return response()->json(['message' => 'شماره موبایل پیمانکار باید ۱۱ رقم و با 09 شروع شود.', 'errors' => ['phone' => ['شماره موبایل معتبر نیست.']]], 422);
+        }
 
         $party->update($validated);
 

@@ -13,7 +13,8 @@ class SignatureRequestService
         return Signature::create([
             'signable_type' => get_class($signable),
             'signable_id' => $signable->id,
-            'signer_id' => $contractor->user_id,
+            'signer_id' => null,
+            'signer_party_id' => $contractor->id,
             'signer_type' => 'contractor',
             'status' => 'pending',
         ]);

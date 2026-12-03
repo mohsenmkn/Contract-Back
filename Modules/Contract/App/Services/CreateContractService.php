@@ -22,34 +22,33 @@ class CreateContractService
     {
         return DB::transaction(function () use ($dto) {
             $user = auth()->user();
-            $unit = $user?->getUnit();
             if ($dto->type === 'upstream' && !$user?->can('contracts.review')) {
                 throw new \DomainException('ثبت قراردادهای کارفرما فقط برای واحد حقوقی و قراردادها مجاز است.');
             }
-            $unitId = $dto->unitId ?? $unit?->id;
+            $unitId = $dto->unitId;
             if ($dto->type === 'downstream' && !$unitId) {
                 throw new \DomainException('حساب کاربری شما به یک واحد سازمانی متصل نیست.');
             }
 
-            $this->employerFramework->validateAllocation(
+            $deviceWarnings = $this->employerFramework->validateAllocation(
                 $dto->parentContractId,
                 $dto->type,
-                $dto->currency ?? 'IRR',
                 $dto->items,
-                null,
-                $dto->amount,
             );
 
             $contract = Contract::create([
-                'contract_number' => $this->numberGenerator->generate($dto->type),
+                'contract_number' => $dto->contractNumber,
                 'subject' => $dto->subject,
                 'party_id' => $dto->partyId,
                 'type' => $dto->type,
+                'contract_category' => $dto->contractCategory,
                 'parent_contract_id' => $dto->parentContractId,
                 'start_date' => $dto->startDate,
                 'end_date' => $dto->endDate,
                 'initial_amount' => $dto->amount,
                 'current_amount' => $dto->amount,
+                'requires_device_count_addendum' => !empty($deviceWarnings),
+                'device_count_warning' => $deviceWarnings ? implode("\n", $deviceWarnings) : null,
                 'currency' => $dto->currency ?? 'IRR',
                 'description' => $dto->description,
                 'content' => $dto->content ?? null,
@@ -82,8 +81,8 @@ class CreateContractService
     private function createItems(Contract $contract, array $items): void
     {
         foreach ($items as $item) {
-            $quantity = (float) $item['quantity'];
-            $unitPrice = (float) $item['unit_price'];
+            $quantity = (float) ($item['quantity'] ?? 0);
+            $unitPrice = (float) ($item['unit_price'] ?? 0);
 
             $contract->items()->create([
                 'item_code' => $item['item_code'],
@@ -91,7 +90,10 @@ class CreateContractService
                 'unit' => $item['unit'],
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
-                'total_price' => $quantity * $unitPrice,
+                'total_price' => isset($item['total_price']) && $item['total_price'] !== null
+                    ? (float) $item['total_price']
+                    : $quantity * $unitPrice,
+                'device_count' => (int) ($item['device_count'] ?? 0),
                 'employer_contract_item_id' => $item['employer_contract_item_id'] ?? null,
                 'is_active' => true,
             ]);

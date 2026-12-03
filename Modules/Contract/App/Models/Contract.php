@@ -22,11 +22,14 @@ class Contract extends Model
         'subject',
         'party_id',
         'type',
+        'contract_category',
         'status',
         'start_date',
         'end_date',
         'initial_amount',
         'current_amount',
+        'requires_device_count_addendum',
+        'device_count_warning',
         'currency',
         'description',
         'content',
@@ -55,6 +58,7 @@ class Contract extends Model
         'initial_amount' => 'decimal:2',
         'current_amount' => 'decimal:2',
         'requires_guarantee' => 'boolean',
+        'requires_device_count_addendum' => 'boolean',
         'requires_board_signature' => 'boolean',
     ];
 
@@ -270,6 +274,25 @@ class Contract extends Model
     public function executiveSignatures(): HasMany
     {
         return $this->hasMany(\Modules\Signature\App\Models\ExecutiveSignature::class);
+    }
+
+    public function hasRequiredExecutiveSignatures(): bool
+    {
+        $requiredRoles = ['ceo'];
+        if ($this->requires_board_signature) {
+            $requiredRoles[] = 'board_member';
+        }
+
+        $signedRoles = $this->signatures()
+            ->where('group', 'executive')
+            ->where('status', 'signed')
+            ->where('content_version', (int) $this->content_version)
+            ->pluck('role')
+            ->merge($this->executiveSignatures()->whereIn('signer_role', $requiredRoles)->pluck('signer_role'))
+            ->filter()
+            ->unique();
+
+        return collect($requiredRoles)->every(fn (string $role) => $signedRoles->contains($role));
     }
 
     public function invoices(): HasMany

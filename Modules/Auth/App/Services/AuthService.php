@@ -23,6 +23,10 @@ class AuthService
     {
         $user = User::where('mobile', $credentials['mobile'])->first();
 
+        if ($user?->isContractor()) {
+            throw ValidationException::withMessages(['mobile' => ['حساب پیمانکار از صفحه ورود کارکنان قابل استفاده نیست.']]);
+        }
+
         if (!$user || !Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'mobile' => ['شماره موبایل یا کلمه عبور اشتباه است.'],
@@ -56,6 +60,10 @@ class AuthService
             ]);
         }
 
+        if ($user->isContractor()) {
+            throw ValidationException::withMessages(['mobile' => ['برای پیمانکاران از صفحه ورود پیمانکاران استفاده کنید.']]);
+        }
+
         // تولید کد 5 رقمی
         $otp = str_pad(random_int(0, 99999), 5, '0', STR_PAD_LEFT);
 
@@ -84,6 +92,10 @@ class AuthService
     {
         $user = User::where('mobile', $mobile)->first();
 
+        if ($user?->isContractor()) {
+            throw ValidationException::withMessages(['otp' => ['ورود پیمانکار از حساب کاربران داخلی امکان‌پذیر نیست.']]);
+        }
+
         if (!$user || $user->otp_code !== $otp || Carbon::now()->isAfter($user->otp_expires_at)) {
             throw ValidationException::withMessages([
                 'otp' => ['کد تایید نامعتبر یا منقضی شده است.']
@@ -110,7 +122,7 @@ class AuthService
     /**
      * متد خصوصی ارسال پیامک از طریق Msgway
      */
-    private function sendSmsViaMsgway(string $mobile, string $code): bool
+    public function sendSmsViaMsgway(string $mobile, string $code): bool
     {
         $apiKey = (string) config('services.msgway.api_key');
         if ($apiKey === '') {

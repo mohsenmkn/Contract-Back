@@ -37,6 +37,22 @@ class ContractController extends Controller
     {
         $contracts = $this->listService->execute($request->validated());
 
+        if (auth()->user() instanceof \Modules\Party\App\Models\Party) {
+            return response()->json([
+                'success' => true,
+                'data' => $contracts->getCollection()->map(fn (Contract $contract) => [
+                    'id' => $contract->id,
+                    'contract_number' => $contract->contract_number,
+                    'subject' => $contract->subject,
+                    'status' => $contract->status,
+                    'status_label' => $contract->status_label,
+                    'start_date' => $contract->start_date?->format('Y-m-d'),
+                    'end_date' => $contract->end_date?->format('Y-m-d'),
+                ]),
+                'meta' => ['current_page' => $contracts->currentPage(), 'last_page' => $contracts->lastPage(), 'per_page' => $contracts->perPage(), 'total' => $contracts->total()],
+            ]);
+        }
+
         return response()->json([
             'success' => true,
             'data' => ContractResource::collection($contracts),
@@ -84,6 +100,7 @@ class ContractController extends Controller
                 'parentContract.items',
                 'amendments',
                 'signatures.signer',
+                'signatures.partySigner',
                 'executiveSignatures.signer',
                 'alerts',
                 'invoices',
@@ -97,12 +114,8 @@ class ContractController extends Controller
                 $excludeContractId = $contract->type === 'downstream' ? $contract->id : null;
                 $remaining = $this->employerFramework->remainingQuantities($employerContract, $excludeContractId);
                 foreach ($employerContract->items as $item) {
-                    $item->setAttribute('remaining_framework_quantity', $remaining[$item->id] ?? 0);
+                    $item->setAttribute('remaining_framework_quantity', $remaining[$item->id] ?? null);
                 }
-                $employerContract->setAttribute(
-                    'remaining_framework_amount',
-                    $this->employerFramework->remainingAmount($employerContract, $excludeContractId),
-                );
             }
 
             // ✅ بررسی دسترسی پیمانکار
@@ -115,6 +128,10 @@ class ContractController extends Controller
                     'success' => false,
                     'message' => 'شما دسترسی به این قرارداد را ندارید.',
                 ], 403);
+            }
+
+            if ($user instanceof \Modules\Party\App\Models\Party) {
+                $contract->setAttribute('contract_document_released', $contract->hasRequiredExecutiveSignatures());
             }
 
             return response()->json([

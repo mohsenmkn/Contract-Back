@@ -26,13 +26,13 @@ class SendContractToContractorService
                 throw new Exception('طرف قرارداد مشخص نشده است.');
             }
 
-            if (!$party->user_id) {
+            if (!$party->canLogin()) {
                 throw new Exception('پیمانکار به حساب کاربری متصل نشده است.');
             }
 
             $existingSignature = Signature::where('signable_type', Contract::class)
                 ->where('signable_id', $contract->id)
-                ->where('signer_id', $party->user_id)
+                ->where('signer_party_id', $party->id)
                 ->where('signer_type', 'contractor')
                 ->first();
 
@@ -43,7 +43,8 @@ class SendContractToContractorService
             $signature = Signature::create([
                 'signable_type' => Contract::class,
                 'signable_id' => $contract->id,
-                'signer_id' => $party->user_id,
+                'signer_id' => null,
+                'signer_party_id' => $party->id,
                 'signer_type' => 'contractor',
                 'status' => 'pending',
             ]);

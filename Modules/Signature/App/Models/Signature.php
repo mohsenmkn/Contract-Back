@@ -5,6 +5,7 @@ namespace Modules\Signature\App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Facades\DB;
 use Modules\Auth\App\Models\User;
 
 class Signature extends Model
@@ -13,6 +14,7 @@ class Signature extends Model
         'signable_type',
         'signable_id',
         'signer_id',
+        'signer_party_id',
         'signer_type',
         'group',
         'role',
@@ -30,16 +32,18 @@ class Signature extends Model
         'signed_at',
         'invalidated_at',
         'invalidated_reason',
+        'otp_audit',
     ];
 
     protected $casts = [
         'signed_at' => 'datetime',
         'invalidated_at' => 'datetime',
         'allowed_roles' => 'array',
+        'otp_audit' => 'array',
     ];
 
     // مسیر فایل روی دیسک نباید در پاسخ API بیرون برود
-    protected $hidden = ['image_path'];
+    protected $hidden = ['image_path', 'otp_audit'];
 
     protected $appends = ['required_roles_label'];
 
@@ -51,6 +55,44 @@ class Signature extends Model
     public function signer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'signer_id');
+    }
+
+    public function partySigner(): BelongsTo
+    {
+        return $this->belongsTo(\Modules\Party\App\Models\Party::class, 'signer_party_id');
+    }
+
+    /** Append an encrypted OTP issuance record to this signature slot. */
+    public function appendOtpAudit(array $entry): void
+    {
+        $history = DB::transaction(function () use ($entry) {
+            $locked = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $history = $locked->otp_audit ?? [];
+            $history[] = $entry;
+            $locked->forceFill(['otp_audit' => $history])->save();
+
+            return $history;
+        });
+        $this->setAttribute('otp_audit', $history);
+    }
+
+    public function markOtpAuditVerified(string $otpId): void
+    {
+        $history = DB::transaction(function () use ($otpId) {
+            $locked = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $history = $locked->otp_audit ?? [];
+            foreach ($history as &$entry) {
+                if ((string) ($entry['otp_id'] ?? '') === $otpId) {
+                    $entry['verified_at'] = now()->toIso8601String();
+                    break;
+                }
+            }
+            unset($entry);
+            $locked->forceFill(['otp_audit' => $history])->save();
+
+            return $history;
+        });
+        $this->setAttribute('otp_audit', $history);
     }
 
     public function scopePending($query)

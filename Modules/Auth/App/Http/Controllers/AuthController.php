@@ -245,6 +245,17 @@ class AuthController extends Controller
     public function me(Request $request)
     {
         $user = $request->user();
+        if ($user instanceof \Modules\Party\App\Models\Party) {
+            return response()->json(['user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'mobile' => $user->phone,
+                'party_id' => $user->id,
+                'is_contractor' => true,
+                'roles' => ['contractor'],
+                'permissions' => ['contracts.read'],
+            ]]);
+        }
         $user->loadMissing('roles');
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 

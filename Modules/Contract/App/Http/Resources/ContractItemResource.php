@@ -19,6 +19,7 @@ class ContractItemResource extends JsonResource
                 'unit' => $this->employerContractItem->unit,
                 'quantity' => (float) $this->employerContractItem->quantity,
                 'unit_price' => (float) $this->employerContractItem->unit_price,
+                'device_count' => $this->employerContractItem->device_count === null ? null : (int) $this->employerContractItem->device_count,
             ] : null),
             'remaining_framework_quantity' => $this->when(
                 $this->resource->getAttribute('remaining_framework_quantity') !== null,
@@ -28,6 +29,7 @@ class ContractItemResource extends JsonResource
             'description' => $this->description,
             'unit' => $this->unit,
             'quantity' => (float) $this->quantity,
+            'device_count' => $this->device_count === null ? null : (int) $this->device_count,
             'unit_price' => (float) $this->unit_price,
             'total_price' => (float) $this->total_price,
             'is_active' => $this->is_active,

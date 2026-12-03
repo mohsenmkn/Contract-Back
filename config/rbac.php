@@ -83,6 +83,10 @@ return [
             'view',        // مشاهده گزارش‌ها
             'export',      // خروجی گرفتن
         ],
+
+        'minutes'=>[
+            'manage',
+        ]
     ],
 
     'labels' => [
@@ -104,6 +108,7 @@ return [
             'alerts' => 'هشدارها',
             'documents' => 'اسناد',
             'reports' => 'گزارش‌ها',
+            'minutes'=>'میونت'
         ),
 
         'actions' => array (
@@ -204,7 +209,7 @@ return [
         'unit_head' => [
             'name' => 'رئیس واحد',
             'description' => 'امضای قراردادهای واحد متبوع',
-            'permissions' => ['contracts.read', 'contracts.create', 'contracts.unit_sign', 'contracts.submit_to_contract_unit', 'signatures.read', 'signatures.sign'],
+            'permissions' => ['contracts.read', 'contracts.unit_sign', 'contracts.submit_to_contract_unit', 'signatures.read', 'signatures.sign'],
         ],
         'unit_contract_staff' => [
             'name' => 'کارشناس قرارداد واحد',
@@ -212,7 +217,6 @@ return [
             'permissions' => [
                 'dashboard.view',
                 'contracts.read',
-                'contracts.create',
                 'contracts.update',
                 'contracts.submit_to_legal',
                 'contracts.submit_to_contract_unit',
@@ -221,12 +225,12 @@ return [
         'unit_manager' => [
             'name' => 'مدیر واحد',
             'description' => 'امضای قراردادهای واحد متبوع',
-            'permissions' => ['contracts.read', 'contracts.create', 'contracts.unit_sign', 'contracts.submit_to_contract_unit', 'signatures.read', 'signatures.sign'],
+            'permissions' => ['contracts.read', 'contracts.unit_sign', 'contracts.submit_to_contract_unit', 'signatures.read', 'signatures.sign'],
         ],
         'unit_deputy' => [
             'name' => 'معاون واحد',
             'description' => 'امضای قراردادهای واحد متبوع',
-            'permissions' => ['contracts.read', 'contracts.create', 'contracts.unit_sign', 'contracts.submit_to_contract_unit', 'signatures.read', 'signatures.sign'],
+            'permissions' => ['contracts.read', 'contracts.unit_sign', 'contracts.submit_to_contract_unit', 'signatures.read', 'signatures.sign'],
         ],
         'deputy_ceo' => [
             'name' => 'معاون مالی',
