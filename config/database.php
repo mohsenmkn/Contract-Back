@@ -104,13 +104,14 @@ return [
             'charset' => 'utf8',
             'prefix' => '',
             'collation' => 'Persian_100_CI_AI_SC',
-            'TrustServerCertificate' => true,  // 🔑 مهم برای SSL
-            'Encrypt' => true,                  // 🔑 رمزنگاری اتصال
+            'encrypt' => true,                    // فعال‌سازی رمزنگاری
+            'trust_server_certificate' => true,
             'options'  => [
                 PDO::SQLSRV_ATTR_QUERY_TIMEOUT => 30,
                 PDO::SQLSRV_ATTR_ENCODING => PDO::SQLSRV_ENCODING_UTF8,
             ],
         ],
+
 
 
     ],
